@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS-display-hotplug: display hotplug component model.
 //!
 //! Real implementation: hotplugs, events, validation, deterministic storage.
