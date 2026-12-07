@@ -1,20 +1,16 @@
-//! SigmaOS-display-hotplug — CLI over the persistent hotplug store.
+//! SigmaOS-display-hotplug — DRM hotplug CLI.
 //!
 //! Commands:
-//!   hotplug add <id> <name> [kind] [detail]
-//!   hotplug list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
+//!   hotplug list [--all]
+//!   hotplug status <connector>
+//!   hotplug watch [seconds]
+//!   hotplug probe <connector>
 //!
-//! Store location: `--store PATH`, `$SIGMAOS_DISPLAY_HOTPLUG_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/display-hotplug.db`.
+//! `list` reads /sys/class/drm connector state; `watch` streams parsed
+//! `udevadm monitor -p -s drm` events for N seconds (default: forever).
 
-use std::path::PathBuf;
+use display_hotplug::{connector_info, drm_root, list_connectors, spawn_monitor, MonitorEvents};
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
-
-use display_hotplug::{DisplayHotplug, Event, Hotplug};
 
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
     eprintln!("sigmaos-display-hotplug: {msg}");
@@ -23,53 +19,15 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
 
 fn usage() -> ! {
     eprintln!(
-        "usage: sigmaos-display-hotplug [--store PATH] <command>\n\
+        "usage: sigmaos-display-hotplug <command>\n\
          \n\
          commands:\n\
-         \x20 hotplug add <id> <name> [kind] [detail]\n\
-         \x20 hotplug list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
+         \x20 list [--all]\n\
+         \x20 status <connector>\n\
+         \x20 watch [seconds]\n\
+         \x20 probe <connector>"
     );
     std::process::exit(2);
-}
-
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_DISPLAY_HOTPLUG_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/display-hotplug.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME")
-                .ok()
-                .map(|h| PathBuf::from(h).join(".local/state/sigmaos/display-hotplug.db"))
-        })
-        .unwrap_or_else(|| PathBuf::from("display-hotplug.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
 }
 
 fn main() -> ExitCode {
@@ -77,88 +35,97 @@ fn main() -> ExitCode {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         usage();
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
+    let Some((cmd, rest)) = args.split_first() else {
+        usage();
     };
-    let mut store = match DisplayHotplug::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
-
-    let mut dirty = false;
-    match cmd {
-        "hotplug" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_hotplug(Hotplug {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+    let root = drm_root();
+    match cmd.as_str() {
+        "list" => {
+            let all = rest.iter().any(|a| a == "--all" || a == "-a");
+            match list_connectors(&root) {
+                Ok(list) => {
+                    for c in &list {
+                        if !all && !c.is_connected() {
+                            continue;
+                        }
+                        println!(
+                            "{:<18} {:<13} {:<8} {} mode(s)",
+                            c.name,
+                            c.status,
+                            c.enabled,
+                            c.modes.len()
+                        );
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(format!("{}: {e}", root.display())),
+            }
+        }
+        "status" => {
+            let Some(name) = rest.first() else {
+                return fail("usage: status <connector>");
+            };
+            match connector_info(&root, name) {
+                Ok(Some(c)) => {
+                    println!("connector:  {}", c.name);
+                    println!("status:     {}", c.status);
+                    println!("enabled:    {}", c.enabled);
+                    println!("modes:      {}", c.modes.len());
+                    for m in c.modes.iter().take(8) {
+                        println!("  {m}");
+                    }
+                    if c.modes.len() > 8 {
+                        println!("  ... ({} more)", c.modes.len() - 8);
+                    }
+                    ExitCode::SUCCESS
+                }
+                Ok(None) => fail(format!("connector {name:?} not found")),
+                Err(e) => fail(format!("{}: {e}", root.display())),
+            }
+        }
+        "probe" => {
+            // Re-read status; useful after a suspected hotplug event.
+            let Some(name) = rest.first() else {
+                return fail("usage: probe <connector>");
+            };
+            match connector_info(&root, name) {
+                Ok(Some(c)) => {
+                    println!("{} {}", c.name, c.status);
+                    ExitCode::SUCCESS
+                }
+                Ok(None) => fail(format!("connector {name:?} not found")),
+                Err(e) => fail(format!("{}: {e}", root.display())),
+            }
+        }
+        "watch" => {
+            let secs = rest.first().and_then(|s| s.parse::<u64>().ok());
+            let child = match spawn_monitor(secs) {
+                Ok(c) => c,
+                Err(e) => return fail(format!("cannot spawn udevadm monitor: {e}")),
+            };
+            let events = match MonitorEvents::new(child) {
+                Ok(e) => e,
+                Err(e) => return fail(e.to_string()),
+            };
+            let mut count = 0usize;
+            for ev in events {
+                match ev {
+                    Ok(e) => {
+                        if e.action.is_empty() {
+                            continue;
+                        }
+                        count += 1;
+                        match &e.connector {
+                            Some(c) => println!("{} {} {}", e.timestamp, e.action, c),
+                            None => println!("{} {} {}", e.timestamp, e.action, e.devpath),
+                        }
+                    }
+                    Err(err) => return fail(err.to_string()),
                 }
             }
-            Some("list") => {
-                for it in store.hotplugs() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
-            }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("hotplugs: {}", store.hotplug_count());
-            println!("events: {}", store.event_count());
+            eprintln!("({} events)", count);
+            ExitCode::SUCCESS
         }
         _ => usage(),
     }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
-        }
-    }
-    ExitCode::SUCCESS
 }
