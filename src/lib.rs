@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS-display-hotplug: DRM connector enumeration and udev hotplug
 //! event parsing.

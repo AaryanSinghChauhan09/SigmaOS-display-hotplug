@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-display-hotplug — DRM hotplug CLI.
 //!
 //! Commands:
