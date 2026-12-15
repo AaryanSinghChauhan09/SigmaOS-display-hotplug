@@ -18,23 +18,28 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-display-hotplug <command>\n\
+const USAGE: &str = "usage: sigmaos-display-hotplug <command>\n\
          \n\
          commands:\n\
          \x20 list [--all]\n\
          \x20 status <connector>\n\
          \x20 watch [seconds]\n\
-         \x20 probe <connector>"
-    );
+         \x20 probe <connector>";
+
+fn usage() -> ! {
+    eprintln!("{USAGE}");
     std::process::exit(2);
+}
+
+fn help() -> ! {
+    println!("{USAGE}");
+    std::process::exit(0);
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        usage();
+        help();
     }
     let Some((cmd, rest)) = args.split_first() else {
         usage();
