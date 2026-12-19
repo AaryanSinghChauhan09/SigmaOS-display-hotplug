@@ -1,6 +1,6 @@
 ---
 name: sigmaos-display-hotplug-maintenance
-description: Maintain SigmaOS-display-hotplug (system): Display Hotplug
+description: "Maintain SigmaOS-display-hotplug (system): Display Hotplug"
 ---
 
 # SigmaOS-display-hotplug Maintenance & Parity Skill
