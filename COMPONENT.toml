@@ -7,7 +7,7 @@ description = "Display Hotplug"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-display-hotplug"]
 depends_on = []
 
 [maturity]
