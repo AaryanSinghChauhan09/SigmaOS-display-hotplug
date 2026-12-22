@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** Display Hotplug
+- **Description:** DRM connector enumeration and udev hotplug event parsing.
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-display-hotplug` · Version `0.1.0` · Kind `graphics` · Category `Graphics`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

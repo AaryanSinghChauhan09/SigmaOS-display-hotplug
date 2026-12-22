@@ -1,6 +1,6 @@
 # SigmaOS-display-hotplug Component Wiki
 
-Display Hotplug
+DRM connector enumeration and udev hotplug event parsing.
 
 ## Component contract
 

@@ -1,6 +1,6 @@
 # SigmaOS-display-hotplug
 
-- **Description:** Display Hotplug
+- **Description:** DRM connector enumeration and udev hotplug event parsing.
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~393 non-empty LOC
 - **Tests:** `tests/` present

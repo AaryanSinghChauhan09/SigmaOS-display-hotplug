@@ -3,7 +3,7 @@ name = "SigmaOS-display-hotplug"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "Display Hotplug"
+description = "DRM connector enumeration and udev hotplug event parsing."
 upstream = []
 
 [contract]

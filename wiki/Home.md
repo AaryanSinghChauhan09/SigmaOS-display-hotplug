@@ -1,10 +1,10 @@
 # SigmaOS-display-hotplug
 
-Display Hotplug
+DRM connector enumeration and udev hotplug event parsing.
 
 ## Overview
 
-`SigmaOS-display-hotplug` — Display Hotplug. It follows the fleet-wide
+`SigmaOS-display-hotplug` — DRM connector enumeration and udev hotplug event parsing.. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
