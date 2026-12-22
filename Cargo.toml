@@ -3,7 +3,7 @@ name = "SigmaOS-display-hotplug"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Display Hotplug"
+description = "DRM connector enumeration and udev hotplug event parsing."
 
 [lib]
 name = "display_hotplug"
