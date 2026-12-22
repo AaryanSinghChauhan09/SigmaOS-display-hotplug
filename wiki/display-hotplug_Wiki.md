@@ -4,7 +4,7 @@ Display Hotplug
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-display-hotplug`
 - **Maturity:** Implemented
 - **Language:** rust
 
